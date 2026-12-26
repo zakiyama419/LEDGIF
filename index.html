@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html>
+    <head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>LED方向幕シミュレーター</title>
+	<link rel="stylesheet" href="style.css">
+	<link rel="manifest" href="manifest.json">
+	<link rel="stylesheet" href="leaflet/leaflet.css">
+    </head>
+
+	<script>
+	if ("serviceWorker" in navigator) {
+	    window.addEventListener("load", () => {
+	        navigator.serviceWorker.register("./sw.js");
+	    });
+	}
+	</script>
+
+    <body>
+
+		<div id="loading" hidden>
+			<span>Loading</span><span class="loadingDots"></span>
+		</div>
+
+    	<header id="tittle">
+        	<h1 class="scroll-fade-title">LED方向幕シミュレーター</h1>
+    	</header>
+
+		<!-- ホーム画面（車両選択画面） -->
+		<div id="vehicleSelector">
+			<!-- ホーム画面用 Bluetooth設定UI -->
+			<div class="esp32Setting" style="margin-bottom: 20px; padding: 15px; background: #eef6ff; border: 1px solid #007bff; border-radius: 8px;">
+				<h2 style="margin-top: 0; color: #007bff; font-size: 16px;">Bluetooth (ESP32) 接続設定</h2>
+				<button type="button" class="btConnectBtn" onclick="connectBluetooth()" style="width: 100%; padding: 12px; font-size: 15px; font-weight: bold; background: #007bff; color: white; border: none; border-radius: 6px; cursor: pointer;">Bluetooth接続</button>
+				<p class="transferStatus" style="margin-top: 10px; margin-bottom: 0; font-size: 13px; font-weight: bold; color: #333;"></p>
+			</div>
+
+			<button id="messageBoardBtn">電光掲示板を表示</button>
+			<button id="gifBoardBtn">GIFを表示</button>
+			<button id="departureBoardBtn">ATOS発車標を表示</button>
+			<button id="vehicleModeBtn" hidden>方向幕を表示</button>
+			<label id="vehicleSelectMethodLabel" for="vehicleSelectMethod">車両の選択方法</label>
+			<select id="vehicleSelectMethod">
+				<option value="list">リストから選択</option>
+				<option value="prefecture">都道府県から選択</option>
+				<option value="company">会社から選択</option>
+				<option value="grid" hidden>地図上から選択</option>
+			</select>
+			<div id="vehicleSearchArea">
+				<input
+					type="search"
+					id="vehicleSearchInput"
+					placeholder="🔍車両名で検索"
+					autocomplete="off"
+				>
+				<div id="vehicleSearchResults"></div>
+			</div>
+			<div id="vehicleSelect" class="selectGroup"></div>
+			<div id="boardSelectList" class="selectGroup" hidden></div>
+			<div id="map" hidden>
+				<div id="linePanel" hidden>
+					<button id="closeLinePanel">×</button>
+					<h2 id="selectedLineName"></h2>
+
+					<div id="lineVehicleList"></div>
+				</div>
+			</div>
+			<div id="vehiclePrefectureSearchArea" hidden>
+			    <input
+			        type="search"
+			        id="vehiclePrefectureSearchInput"
+			        placeholder="🔍車両名・都道府県名で検索"
+			        autocomplete="off"
+			    >
+			    <div id="vehiclePrefectureSearchResults"></div>
+			</div>
+
+			<!-- 会社検索 -->
+			<div id="vehicleCompanySearchArea" hidden>
+			    <input
+			        type="search"
+			        id="vehicleCompanySearchInput"
+			        placeholder="🔍会社名で検索"
+			        autocomplete="off"
+			    >
+			    <div id="vehicleCompanySearchResults"></div>
+			</div>
+			<div id="prefectureList" hidden></div>
+			<div id="companyList" hidden></div>
+
+			<!-- LED設定UI -->
+			<button type="button" id="toggleLedSettingsBtn" style="width: 100%; padding: 10px; margin-top: 15px; font-weight: bold; cursor: pointer;">LED設定を開く</button>
+			<div id="ledSettings" hidden>
+				<h3 style="margin-top: 10px;">LED設定</h3>
+				<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center;">
+					<label>
+						LEDの物理幅
+						<input type="number" id="hardwareWidth" value="192" min="64" max="256" style="width: 100%; padding: 6px; box-sizing: border-box;" onchange="if(typeof triggerAutoTransfer === 'function') triggerAutoTransfer()">
+					</label>
+					
+					<!-- 「位置」切り替え用トグルスイッチ（OFF: 中央 / ON: 右） -->
+					<div class="setting-row">
+						<span class="setting-label">位置</span>
+						<div class="toggle-switch-container">
+							<span class="toggle-text">中央</span>
+							<label class="switch">
+								<input type="checkbox" id="displayAlignToggle" checked onchange="if(typeof triggerAutoTransfer === 'function') triggerAutoTransfer();">
+								<span class="slider round"></span>
+							</label>
+							<span class="toggle-text">右</span>
+						</div>
+					</div>
+
+					<label>
+						LED全体の明るさ: <span id="val-hw-bright">20</span>
+						<input type="range" id="hwBrightness" min="1" max="50" step="1" value="20" style="width: 100%;" oninput="document.getElementById('val-hw-bright').innerText=this.value; if(typeof triggerAutoTransfer === 'function') triggerAutoTransfer();">
+					</label>
+					<label>
+						色の明るさ (Software): <span id="val-brightness">1.0</span>
+						<input type="range" id="softBrightness" min="0.1" max="2.0" step="0.1" value="1.0" style="width: 100%;" oninput="document.getElementById('val-brightness').innerText=this.value; if(typeof triggerAutoTransfer === 'function') triggerAutoTransfer();">
+					</label>
+					<label>
+						ガンマ補正: <span id="val-gamma">2.5</span>
+						<input type="range" id="gammaCorrection" min="0.1" max="3.0" step="0.1" value="2.5" style="width: 100%;" oninput="document.getElementById('val-gamma').innerText=this.value; if(typeof triggerAutoTransfer === 'function') triggerAutoTransfer();">
+					</label>
+				</div>
+			</div>
+		</div>
+		<div id="cacheNotice" hidden>
+    キャッシュの保存が完了しました
+		</div>
+
+		<!-- シミュレーター画面 -->
+		<div id="simulator" hidden>
+			<div class="container">
+				<aside id="sidebar">
+					<div id="setTime">
+						<div id="jaTime" class="timeSetting" hidden>
+							<span>日本語:</span>
+							<div class="numberInput">
+								<button type="button" class="minus">−</button>
+								<input type="number" value="3" min="0.1" step="0.1">
+								<button type="button" class="plus">＋</button>
+							</div>
+							<span>秒</span>
+						</div>
+						<div id="enTime" class="timeSetting" hidden>
+							<span>英語:</span>
+							<div class="numberInput">
+								<button type="button" class="minus">−</button>
+								<input type="number" value="2" min="0.1" step="0.1">
+								<button type="button" class="plus">＋</button>
+							</div>
+							<span>秒</span>
+						</div>
+						<div id="infoTime" class="timeSetting" hidden>
+							<span>案内:</span>
+							<div class="numberInput">
+								<button type="button" class="minus">−</button>
+								<input type="number" value="2" min="0.1" step="0.1">
+								<button type="button" class="plus">＋</button>
+							</div>
+							<span>秒</span>
+						</div>
+						<div id="carNumberTime" class="timeSetting" hidden>
+							<span>号車:</span>
+							<div class="numberInput">
+								<button type="button" class="minus">−</button>
+								<input type="number" value="2" min="0.1" step="0.1">
+								<button type="button" class="plus">＋</button>
+							</div>
+							<span>秒</span>
+						</div>
+					</div>
+					
+					<div id="buttonGroup">
+						<div id="typeGroup">
+							<label id="type" class="displayLabel">種別:なし</label>
+							<div id="typeButtons" class="buttonGroup"></div>
+						</div>
+						<div id="destinationGroup">
+							<label id="destination" class="displayLabel">行先:なし</label>
+							<div id="destinationButtons" class="buttonGroup"></div>
+						</div>
+						<div id="informationGroup">
+							<label id="information" class="displayLabel">案内:なし</label>
+							<div id="informationButtons" class="buttonGroup"></div>
+						</div>
+						<div id="information2Group">
+							<label id="information2" class="displayLabel">案内2:なし</label>
+							<div id="information2Buttons" class="buttonGroup"></div>
+						</div>
+						<div id="lineGroup">
+							<label id="line" class="displayLabel">路線名:なし</label>
+							<div id="lineButtons" class="buttonGroup"></div>
+						</div>
+						<div id="nextModeGroup">
+							<label id="nextMode" class="displayLabel">次駅:なし</label>
+							<div id="nextModeButtons" class="buttonGroup"></div>
+						</div>
+						<div id="carNumberGroup">
+							<label id="carNumber" class="displayLabel">号車:なし</label>
+							<div id="carNumberButtons" class="buttonGroup"></div>
+						</div>
+					</div>
+
+					<div id="verticalSlide">
+						<button id="displayVerticalSlideBtn">縦スライド設定を表示する</button>
+						<div id="verticalSlideCheckbox" hidden>
+							<label id="verticalSlideLabel1">
+								<input type="checkbox" id="verticalSlideCheck" checked> 画面切替時に縦スライドする
+							</label>
+							<label id="verticalSlideLabel2">
+								<input type="checkbox" id="verticalSlideCheck2" checked> 画面切替時に縦スライドする（2）
+							</label>
+							<label id="choppyScrollLabel">
+								<input type="checkbox" id="choppyScrollCheck"> スクロールをカクカクさせる
+							</label>
+						</div>
+					</div>
+					<div id="animation" hidden>
+						<label>
+							<input type="checkbox" id="animationCheck">
+							NEXアニメーションを表示
+						</label>
+					</div>
+					<div id="ledAgingGroup">
+						<label id="ledAgingLabel">
+							<input type="checkbox" id="ledAgingCheck"> LEDを劣化させる
+						</label>
+						<div id="setLedAgingLebel" hidden>
+							<label id="ledAgingLebelLabel" for="ledAgingLebel">LEDの劣化度合い: <span id="ledAgingLebelValue">3</span></label>
+							<input type="range" id="ledAgingLebel" min="1" max="7" value="3" step="1">
+						</div>
+					</div>
+					
+					<div id="scroll" hidden>
+						<label>
+							<input type="checkbox" id="scrollCheck">
+							スクロール
+						</label>
+						<textarea id="scrollText" hidden></textarea>
+						<h2 id="scrollStatusLabel" hidden>スクロール文字対応状況</h2>
+						<div id="scrollPreview" hidden></div>
+						<h3 id="scrollPreviewLabel" hidden><span style="color: red; font-weight: bold;">赤文字</span>：未対応　黒文字：対応</h3>
+						<button id="startScrollBtn" hidden>スクロール更新</button>
+					</div>
+
+					<div id="explanation" hidden>
+						<h2>車両説明</h2>
+						<div id="explanationLabel"></div>
+					</div>
+					
+					<div id="referenceSite" hidden>
+						<h2>参考サイト</h2>
+						<label>一部の再現ドットは、以下のサイトに掲載されている再現画像を参考にドット打ちさせていただきました。</label>
+						<div id="referenceSiteLink"></div>
+					</div>
+					
+					<!-- シミュレーター画面用 Bluetooth設定UI -->
+					<div class="esp32Setting" style="margin-top: 15px; margin-bottom: 15px; padding: 12px; background: #eef6ff; border: 1px solid #007bff; border-radius: 8px;">
+						<h2 style="margin-top: 0; font-size: 14px; color: #007bff;">Bluetooth設定</h2>
+						<button type="button" class="btConnectBtn" onclick="connectBluetooth()" style="width: 100%; padding: 10px; font-size: 14px; font-weight: bold; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">Bluetooth接続</button>
+						<p class="transferStatus" style="margin-top: 8px; margin-bottom: 0; font-size: 12px; font-weight: bold; color: #333;"></p>
+					</div>
+
+					<button id="vehicleSelectButton" class="backVehicleSelector">車両選択に戻る</button>
+					<button id="displayLog" hidden>ログを表示</button>
+				</aside>
+
+				<div id="resizer"></div>
+
+				<main>
+					<div class="ledFrame">
+						<canvas id="led" width="895" height="223"></canvas>
+					</div>
+				</main>
+        	</div>
+		</div>
+		<div id="messageBoard" hidden>
+			<aside id="messageBoardSidebar">
+				<label id="timeCheckLabel">
+					<input type="checkbox" id="timeCheck">
+					現在時刻を表示
+				</label>
+				<div id="messageBoardScroll">
+					<label>
+						<input type="checkbox" id="messageBoardScrollCheck">
+						スクロール
+					</label>
+					<textarea id="messageBoardScrollText" hidden>本日は鉄道研究部にお越しくださりありがとうございます！　鉄道研究部では、ここ、地理室だけでなく、コモンスぺースでも展示を行っています。ぜひご覧ください。</textarea>
+					<button id="startMessageBoardScrollBtn" hidden>スクロール更新</button>
+				</div>
+				<button id="messageBoardVehicleSelectButton" class="backVehicleSelector">車両選択に戻る</button>
+			</aside>
+			<main>
+				<div class="ledFrame">
+					<canvas id="messageBoardLedPreview"></canvas>
+				</div>
+			</main>
+		</div>
+
+		<div id="gifBoard" hidden>
+			<aside id="gifBoardSidebar">
+				<h2>GIFモード</h2>
+				<p id="gifLoadStatus" class="boardNote">GIFファイルを選ぶか、この画面にドラッグしてください</p>
+
+				<h3>GIFファイル</h3>
+				<label class="boardFileLabel">
+					GIFを選ぶ
+					<input type="file" id="gifFileInput" accept="image/gif,.gif">
+				</label>
+
+				<h3>表示の設定</h3>
+				<label class="boardFileLabel">
+					表示サイズ
+					<select id="gifFitSelect">
+						<option value="contain">全体を収める(縦横比を保つ)</option>
+						<option value="cover">全面に合わせる(はみ出しは切る)</option>
+						<option value="stretch">引き伸ばす(縦横比は変わる)</option>
+						<option value="dot">等倍(ドットそのまま)</option>
+					</select>
+				</label>
+				<label class="boardFileLabel">
+					横位置
+					<select id="gifAlignSelect">
+						<option value="center">中央</option>
+						<option value="left">左</option>
+						<option value="right">右</option>
+					</select>
+				</label>
+				<label class="boardFileLabel">
+					再生速度: <span id="gifSpeedValue">×1.00</span>
+					<input type="range" id="gifSpeedRange" min="0.25" max="3" step="0.05" value="1">
+				</label>
+				<label><input type="checkbox" id="gifHoldLast"> 最後のコマで止める(繰り返さない)</label>
+
+				<h3>転送</h3>
+				<label><input type="checkbox" id="gifAutoTransfer" checked> 設定を変えたら自動転送する</label>
+				<button type="button" id="gifTransferBtn">今すぐ転送</button>
+				<div class="esp32Setting" style="margin: 12px 0; padding: 12px; background: #eef6ff; border: 1px solid #007bff; border-radius: 8px;">
+					<h2 style="margin-top: 0; font-size: 14px; color: #007bff;">Bluetooth設定</h2>
+					<button type="button" class="btConnectBtn" onclick="connectBluetooth()" style="width: 100%; padding: 10px; font-size: 14px; font-weight: bold; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">Bluetooth接続</button>
+				</div>
+				<p class="transferStatus boardNote"></p>
+				<p class="boardNote">LEDの物理幅・明るさ・ガンマは、ホーム画面の「LED設定」の値が使われます。GIFは最大255色に減色して送ります。コマ数が多いときは、LEDのメモリに収まるように間引きます(全体の長さは変わりません)。ESP32は ESP32_led4.ino 以降が必要です。</p>
+
+				<button id="gifBoardBackButton" class="backVehicleSelector">車両選択に戻る</button>
+			</aside>
+			<main>
+				<div class="ledFrame">
+					<canvas id="gifBoardLedPreview" width="1630" height="272"></canvas>
+				</div>
+			</main>
+		</div>
+
+		<div id="departureBoard" hidden>
+			<aside id="departureBoardSidebar">
+				<h2>発車標モード</h2>
+				<p id="boardLoadStatus" class="boardNote"></p>
+				<p id="boardStatusText" class="boardNote"></p>
+
+				<h3>転送</h3>
+				<label><input type="checkbox" id="boardAutoTransfer" checked> 表示が変わったら自動転送する</label>
+				<button type="button" id="boardTransferBtn">今すぐ転送</button>
+				<p class="boardNote">LEDの物理幅・明るさ・ガンマ・位置は、ホーム画面の「LED設定」の値が使われます。</p>
+
+				<!-- 確認用の時刻操作: URLに ?boardDebug を付けたときだけ表示 -->
+				<div id="boardDebug" hidden>
+					<h3>時刻（確認用）</h3>
+					<div class="boardRow">
+						<input type="time" step="1" id="boardClockInput">
+						<button type="button" id="boardClockSetBtn">この時刻にする</button>
+					</div>
+					<div class="boardRow">
+						<select id="boardSpeed">
+							<option value="1">×1</option><option value="2">×2</option><option value="5">×5</option>
+							<option value="10">×10</option><option value="30">×30</option>
+						</select>
+					</div>
+					<button type="button" id="boardClockJumpBtn">次の発車の20秒前へ</button>
+					<button type="button" id="boardClockJumpPosBtn">次の発車の3分5秒前へ</button>
+					<button type="button" id="boardClockRealBtn">実際の時刻に戻す</button>
+				</div>
+			</aside>
+			<main>
+				<div class="ledFrame">
+					<canvas id="boardLedPreview"></canvas>
+				</div>
+			</main>
+		</div>
+
+        <footer id="status">
+        </footer>
+		<div id="debugConsole" hidden>
+			<div>デバッグコンソール</div>
+			<button onclick="document.getElementById('debugLog').textContent = ''">ログを消去</button>
+			<pre id="debugLog"></pre>
+		</div>
+
+	<script src="js/state.js"></script>
+	<script src="js/constants.js"></script>
+	<script src="js/dom.js"></script>
+	<script src="js/json.js"></script>
+	<script src="js/buttons.js"></script>
+	<script src="js/display.js"></script>
+	<script src="js/render.js"></script>
+	<script src="js/vehicle.js"></script>
+    <script src="js/script.js"></script>
+	<script src="js/afsfont.js"></script>
+<script src="js/boardlib.js"></script>
+	<script src="js/board.js"></script>
+	<script src="js/giflib.js"></script>
+	<script src="js/gifboard.js"></script>
+	<script src="js/transfer.js"></script>
+	<script src="leaflet/leaflet.js"></script>
+	<script src="js/map.js"></script>
+    </body>
+</html>

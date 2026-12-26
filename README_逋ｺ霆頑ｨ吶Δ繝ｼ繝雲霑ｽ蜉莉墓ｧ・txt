@@ -1,0 +1,52 @@
+発車標モード（ATOS風）追加ファイル
+
+【上書き/追加するファイル】（プロジェクト直下に重ねてコピー）
+ 変更: index.html / style.css / sw.js / js/script.js / js/transfer.js
+ 追加: js/boardlib.js / js/board.js / board-config.html / board-led.html
+       fonts/ascii8x16.json / board/board.json / board/sample/config.json / board/sample/led.json / board/sample/icon.png
+ （旧版の board/sample-config.json と board/sample-led.json は不要なので削除してください）
+
+【駅（盤面）の追加のしかた】
+ 1. board/<フォルダ名>/ に config.json と led.json を置く
+ 2. 一覧に出すアイコン画像（PNG）を board/<フォルダ名>/ に置く（例: icon.png）
+ 3. board/board.json の "boards" に次の1件を足す
+      { "id":"○○", "name":"表示名", "description":"説明", "dir":"<フォルダ名>", "icon":"icon.png", "config":"config.json", "led":"led.json" }
+    （icon は複数なら "icons":["a.png","b.png"]。led.json が無くても動きます）
+ 4. 「ATOS発車標を表示」を押すと、方向幕と同じカード一覧に出ます。一覧の間は同じ位置に「方向幕を表示」ボタンが出て、押すと方向幕の一覧に戻ります
+
+【ツール】
+ board-config.html … config.json を作る/読み込んで編集（時刻2/3/4桁・接近表示・在線位置・スクロール・ダイヤ）
+ board-led.html    … led.json を作る/読み込んで編集（画像から追加・時刻PNG・ドット編集）
+ どちらもフォント内蔵の単体ファイルで、ダブルクリックで開けます。
+
+【確認用】 index.html?boardDebug で開くと、発車標の画面に時刻を進めるボタンが出ます
+
+【表示の優先順位】 接近表示 ＞ 在線位置(指定秒数だけ) ＞ スクロール ＞ 通常表示
+単位: 横16ドット=1桁 / 縦16ドット=1段
+
+【列車が来る前の案内スクロール】（board-config.html の「4. 動作」）
+ 各列車の到着の◯秒前から、◯秒おきに、その列車についての案内を流します。文には {type} {dest} {line} {trainName} {next} {stops} {platform} {cars} {doors} {green} {first} {info} {spare} {gou} {time} {arr} が使えます。
+ 案内文は文ごとに色を指定でき、種別・行先ごとの規則（文面・色・流し始める秒数・間隔）も作れます。
+ config.json の項目: scroll.preTrain / messages.preTrain / messages.preTrainRules
+
+【スクロールの段】
+ 案内・次停車駅・到着前の案内で、それぞれスクロール段を決められます（空欄=共通のスクロール段）。
+ 流している間、その段にいた列車は次の段へずれます（例: 3段の2段目に流すと、2番目の列車は3段目に移る）。
+ config.json の項目: scroll.guide.lane / scroll.nextStops.lane / scroll.preTrain.lane
+
+【スクロールの一部だけ点滅】
+ 案内文・次停車駅の文・到着前の案内の文のどれでも、点滅させたい部分を {点滅}…{/点滅} で囲みます。
+ 例: 次は{点滅}{next}{/点滅}です。
+ 点滅の点灯・消灯の時間は board-config.html の「共通のスクロール段」の下で決めます（config.json の scroll.blink）。
+ LEDで点滅させるには、ESP32_led.ino の最新版（修正4・5・6入り）を書き込んでください。
+
+【種別・行先などの点滅】
+ ダイヤの「種別」「行先」(と(英)欄・路線名・列車名・案内・グリーン・始発)の名前の後ろに「（点滅）」を付けると、その枠(桁)がまるごと点滅します。
+   日本語: 快速（点滅）          英語: 快速（点滅）（英）
+ 素材(led.json)は「（点滅）」を除いた名前（快速 / 快速（英））で探すので、点滅用の素材を別に作る必要はありません。
+ 英語は(英)欄に付けた印で決まります（(英)欄が空なら日本語欄の印に従い、「日本語名（英）」で埋めたときは日本語の印がそのまま付きます）。
+ 点灯・消灯の時間は、スクロールの一部の点滅と同じ board-config.html の「点滅」の欄（config.json の scroll.blink）です。
+ 案内文の {type} {dest} などに入れたり、案内文の規則の種別・行先に書くときは、「（点滅）」は無視されます。
+ LEDで点滅させるには、ESP32_led.ino の最新版（修正6入り）を書き込んでください。点滅を使わないときは従来と同じデータを送ります。
+
+【ESP32_led.ino】 hassyahyo-mode-add-6.zip と一緒に渡した ESP32_led.ino は、1周だけ流す指定・スクロールの一部の点滅・種別/行先などの（点滅）に対応した版です（修正4・5・6入り）。

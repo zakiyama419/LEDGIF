@@ -1,0 +1,65 @@
+{
+    "name": "6500",
+
+    "explanation": "a",
+
+    "hasExplanation": "true",
+    "hasType": true,
+    "hasDestination": true,
+    "hasInformation": true,
+    "hasInformation2": false,
+    "hasLine": false,
+    "hasNext": true,
+    "hasScroll": false,
+    "scrollLabel": "停車駅：合格、終点　筑駒に停まります。",
+    "hasCarNumber": false,
+    "hasCarNumberFull": false,
+    "hasCarNumberSmall": false,
+    "hasCarNumberNormal": false,
+    "carNumber": null,
+    "informationPosition": "normal",
+    "destinationPosition": "normal",
+    "information_ja_en": false,
+
+    "hasNextFullScreen": false,
+    "hasNextEnFullScreen": true,
+    "hasScrollFullScreen": false,
+
+    "hasInformationCombined": false,
+
+    "destinationDistinction": true,
+    "nextModeDistinction": true,
+    "typeDistinction": false,
+    "informationDistinction": false,
+    "information2Distinction": false,
+    "lineDistinction": false,
+    "carNumberDistinction": false,
+
+    "typeSwitching": true,
+
+    "sceneInterval": 3000,
+    "languageSwitching": true,
+    "carNumberLanguageSwitching": false,
+    "destinationLanguageSwitching": true,
+    "informationLanguageSwitching": false,
+    "ledWidth": 128,
+    "ledHeight": 32,
+    "pixelSize": 8.5,
+    "ledSize": 6.5,
+    "ledGap": 2,
+
+    "enAhead": false,
+    "informationAhead": false,
+
+    "hasDestinationInformationCombined": true,
+
+    "setSwitchingTime": false,
+
+    "next_normal": true,
+    "nextPosition": 16,
+    "enNextPosition": 19,
+
+    "hasReferenceSite": true,
+
+    "ledShape": "circle"
+}

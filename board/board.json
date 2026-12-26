@@ -1,0 +1,58 @@
+{
+ "boards": [
+  {
+   "id": "musashikosugi",
+   "name": "武蔵小杉",
+   "description": "南武線　北行（平日）",
+   "dir": "musashikosugi",
+   "icon": "icon.png",
+   "config": "config.json",
+   "led": "led.json"
+  },
+  {
+   "id": "shibuya3",
+   "name": "渋谷",
+   "description": "山手貨物線　北行（平日）",
+   "dir": "shibuya3",
+   "icon": "icon1.png",
+   "config": "config.json",
+   "led": "led.json"
+  },
+  {
+   "id": "yugawara",
+   "name": "湯河原",
+   "description": "東海道線　上り（平日）",
+   "dir": "yugawara",
+   "icon": "icon1.png",
+   "config": "config.json",
+   "led": "led.json"
+  },
+  {
+   "id": "akabane7",
+   "name": "赤羽",
+   "description": "埼京線　下り（平日）",
+   "dir": "akabane7",
+   "icon": "icon.png",
+   "config": "config.json",
+   "led": "led.json"
+  },
+  {
+   "id": "hino",
+   "name": "日野",
+   "description": "中央線　上り（平日）",
+   "dir": "hino",
+   "icon": "icon1.png",
+   "config": "config.json",
+   "led": "led.json"
+  },
+  {
+   "id": "higashikanagawa",
+   "name": "東神奈川",
+   "description": "横浜線　上り（平日）",
+   "dir": "higashikanagawa",
+   "icon": "icon1.png",
+   "config": "config.json",
+   "led": "led.json"
+  }
+ ]
+}

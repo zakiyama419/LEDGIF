@@ -324,6 +324,43 @@
         return items.find(it => it.id === k || it.view?.normal?.ja?.name === k || it.view?.normal?.en?.name === k) || null;
     };
 
+    /* ---------- 素材の一覧 ---------- */
+    BL.showList = function (cfg, assets) {
+        const el = (tag, css, text) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text) e.textContent = text; return e; };
+        const shot = bm => {
+            const k = 3, c = el("canvas", "background:#000;max-width:100%;margin:2px 8px 2px 0;vertical-align:middle");
+            c.width = bm.w * k; c.height = bm.h * k;
+            const x = c.getContext("2d");
+            for (let i = 0; i < bm.w * bm.h; i++) {
+                const [r, g, b] = [bm.d[i * 3], bm.d[i * 3 + 1], bm.d[i * 3 + 2]];
+                if (r || g || b) { x.fillStyle = `rgb(${r},${g},${b})`; x.fillRect((i % bm.w) * k, Math.floor(i / bm.w) * k, k - 1, k - 1); }
+            }
+            return c;
+        };
+        const back = el("div", "position:fixed;inset:0;z-index:99999;background:#111;color:#eee;overflow:auto;padding:16px;text-align:left");
+        const close = el("button", "float:right;padding:6px 16px", "閉じる"); close.onclick = () => back.remove();
+        const find = el("input", "display:block;margin:8px 0;padding:6px;width:16em;max-width:100%"); find.placeholder = "名前で絞り込み";
+        back.append(close, el("h2", "margin:0", "素材の一覧"), find);
+        const rows = [];
+        // led.json に素材(画像)があるものは、分類を問わずすべて出す
+        for (const cat of (assets.led || {}).categories || []) {
+            const items = (cat.items || (cat.groups || []).flatMap(g => g.items))
+                .map(it => ({ it, bms: [BL.itemBitmap(it, "ja"), BL.itemBitmap(it, "en")].filter(Boolean) }))
+                .filter(x => x.bms.length);
+            if (!items.length) continue;
+            back.append(el("h3", "margin:14px 0 4px", `${String(cat.name || cat.id).split("(")[0]}（${items.length}件）`));
+            for (const { it, bms } of items) {
+                const v = (it.view || {}).normal || {}, name = String((v.ja || {}).name || (v.en || {}).name || it.id);
+                const row = el("div", "border-bottom:1px solid #333;padding:4px 0");
+                row.append(el("span", "display:inline-block;min-width:9em", name), ...bms.map(shot));
+                back.append(row); rows.push([name, row]);
+            }
+        }
+        if (!rows.length) back.append(el("p", "", "素材がありません。led.json を読み込んでください。"));
+        find.oninput = () => rows.forEach(([n, r]) => { r.hidden = !n.includes(find.value); });
+        document.body.append(back);
+    };
+
     // 指定言語の画像で、その言語側の名前が key と一致するものを探す
     // (日本語の画像は日本語名=ダイヤの「種別」「行先」など、英語の画像は英語名=「種別(英)」「行先(英)」と照合)
     BL.findItemLang = function (led, category, key, lang) {
@@ -374,6 +411,7 @@
             },
             colors: { type: "#ffffff", time: "#ffa500", dest: "#ffa500", cars: "#ffa500", platform: "#ffa500", info: "#ffa500", doors: "#ffa500", green: "#00ff00", first: "#ffa500", line: "#ffffff", trainName: "#ffffff", spare: "#ffa500", gou: "#ff0000", approach: "#ff3030", scroll: "#ffa500", ended: "#ffa500" },
             behavior: { advanceDelaySec: 6 },
+            pass: { enabled: true, startSec: 20, clearMs: 1000, blinkCount: 12, onMs: 900, offMs: 600, row: "last", text: "電車が通過します", textEn: "A train is passing", times: [] },
             approach: { enabled: true, basis: "arrival", startSec: 15, blinkCount: 12, onMs: 900, offMs: 600, row: "last", blinkTrain: false, english: false, offShows: "blank", text: "まもなく　電車が参ります", textEn: "The train is approaching." },
             lang: { enabled: true, jaSec: 3, enSec: 3 },
             // 切り替え表示(路線名・列車名・案内・予備): 盤面の「左から startDigit 桁目から digits 桁分」を、その時間だけ別の表示に重ねる。
@@ -405,7 +443,8 @@
             messages: { guide: [], preTrain: [], ended: "本日の運転は終わりました", endedEn: "No more trains today.", nextStopsFormat: "{type}　{dest}行き。次の停車駅は{next}です。停車駅は、{stops}です。",
                 nextStopsFormatNoStops: "{type}　{dest}行きです。", // 停車駅がダイヤに無い列車に使う(空欄にすると流さない)
                 // 種別・行先ごとの次停車駅メッセージ: {type, dest, text}。空欄は「どれでも」。種別+行先 > 行先 > 種別 の順に優先。
-                nextStopsRules: [],
+                nextStops: [],
+            nextStopsRules: [],
                 // 列車が来る前の案内の規則: {type, dest, text, color, startSec, intervalSec}。startSec/intervalSec は空欄=共通の設定
                 preTrainRules: [] },
             timetable: []
@@ -459,7 +498,7 @@
 
     BL.normalizeConfig = function (cfg) {
         const c = BL.withDefaults(cfg);
-        c.layout.cols = Math.max(4, Math.min(16, c.layout.cols | 0));
+        c.layout.cols = Math.max(4, Math.min(20, c.layout.cols | 0));
         c.layout.rows = Math.max(1, Math.min(4, c.layout.rows | 0));
         c.layout.timeStyle = normStyle(c.layout.timeStyle);
         c.scroll.speed = BL.deviceScrollDps(BL.scrollSpeedByte(c.scroll.speed)); // LEDで実現できる速さに丸める
@@ -523,6 +562,19 @@
         const delay = cfg.behavior.advanceDelaySec;
         const idx = cfg.timetable.findIndex(t => t.sec + delay > nowSec);
         const st = { nowSec, idx, trains: [], secToDep: null, mode: "normal", approachElapsedMs: 0, approachOn: false, approachIdx: [], posSprites: [] };
+        // 通過表示: 指定秒数前に全段を一度消し、指定の段だけを点滅させる(接近表示より優先)
+        const ps = cfg.pass;
+        if (ps && ps.enabled) for (const tm of ps.times || []) {
+            const sec = BL.parseTime(tm), cycle = ps.onMs + ps.offMs;
+            if (sec == null) continue;
+            const el = (ps.startSec - (sec - nowSec)) * 1000;
+            if (el < 0 || el >= ps.clearMs + ps.blinkCount * cycle) continue;
+            const run = el - ps.clearMs;
+            st.mode = "pass"; st.passSec = sec; st.passClear = run < 0;
+            st.approachOn = run >= 0 && run % cycle < ps.onMs;
+            st.passLang = cfg.approach.english && ps.textEn && run >= 0 && Math.floor(run / cycle) % 2 ? "en" : "ja";
+            return st;
+        }
         if (idx < 0) { st.mode = "ended"; return st; }
         st.trains = cfg.timetable.slice(idx, idx + Math.max(cfg.layout.rows + 1, 3));
         st.secToDep = st.trains[0].sec - nowSec;
@@ -924,6 +976,11 @@
     BL.buildScene = function (cfg, assets, ctx) {
         const { w, h } = BL.boardSize(cfg), bm = BL.createBitmap(w, h);
         const st = ctx.state, rows = BL.trainRows(cfg, !!ctx.scrollOn, ctx.scrollLane);
+        if (st.mode === "pass") {
+            const ps = cfg.pass, last = cfg.layout.rows - 1, r = ps.row === "last" ? last : Math.min(last, ps.row | 0);
+            if (!st.passClear && (ctx.approachShown || ctx.approachBlink)) BL.blit(bm, specialBitmap(cfg, assets, "pass", ctx.messageLang || ctx.lang, ps.text, ps.textEn, "approach", w), 0, r * T);
+            return bm;
+        }
         if (st.mode === "ended") {
             BL.blit(bm, specialBitmap(cfg, assets, "ended", ctx.lang, cfg.messages.ended, cfg.messages.endedEn, "ended", w), 0, 0);
             return bm;
@@ -1102,18 +1159,47 @@
         return fonts;
     };
 
+    // スクロール内の駅名の色。「、」と「、」に挟まれた部分(。はまたがない)と、個別に書いた駅名が対象
+    function stationColors(cfg, text) { // 1文字ごとの色(null=文の色のまま)
+        const st = cfg.scroll.station || {}, out = new Array(text.length).fill(null);
+        if (!st.enabled) return out;
+        const base = st.color || "#00ff00";
+        for (const m of text.matchAll(/、([^、。]+)(?=、)/g)) out.fill(base, m.index + 1, m.index + m[0].length);
+        for (const line of String(st.extra || "").split("\n")) {
+            const [n, c] = line.split(/[=＝]/), name = String(n || "").replace(/[ 　]/g, "");
+            if (!name) continue;
+            const re = new RegExp(Array.from(name, ch => ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[ 　]*"), "g");
+            for (const m of text.matchAll(re)) out.fill((c || "").trim() || base, m.index, m.index + m[0].length);
+        }
+        return out;
+    }
+    function stationBitmap(text, fonts, rgb, colors) {
+        const bms = [];
+        for (let a = 0, b = 1; b <= text.length; b++) {
+            if (b < text.length && colors[b] === colors[a]) continue;
+            bms.push(BL.textBitmap(text.slice(a, b), null, fonts, colors[a] ? BL.hexToRgb(colors[a], rgb) : rgb));
+            a = b;
+        }
+        const out = BL.createBitmap(Math.max(1, bms.reduce((s, m) => s + m.w, 0)), T);
+        let x = 0; for (const m of bms) { BL.blit(out, m, x, 0); x += m.w; }
+        return out;
+    }
+
     // texts: 文字列、または {text, color} の配列(文字ごとに色を変えられる)。fontKind: "e233" | "gothic"
     function scrollBitmap(cfg, assets, texts, fontKind) {
         const list = texts.map(t => typeof t === "string" ? { text: t, color: "" } : { text: t.text || "", color: t.color || "" });
-        const key = fontKind + "|" + list.map(t => t.text + "@" + t.color).join("\n") + "|" + cfg.scroll.color + "|" + cfg.scroll.gapDots;
+        const key = fontKind + "|" + list.map(t => t.text + "@" + t.color).join("\n") + "|" + cfg.scroll.color + "|" + cfg.scroll.gapDots + "|" + JSON.stringify(cfg.scroll.station || 0) + (cfg.scroll.station && cfg.scroll.station.enabled ? JSON.stringify((cfg.timetable || []).map(t => [t.dest, t.stops])) : "");
         if (scrollCache.has(key)) return scrollCache.get(key);
         const gap = cfg.scroll.gapDots;
         // スクロールはAFS明朝16ドットに固定
         const fonts = root.AFSFontUtils ? root.AFSFontUtils.makeFontSet() : assets.fonts;
         const blink = [];
+        // 「、」が別の文にあっても挟めるように、全部の文をつないだ状態で色を決める
+        const stColors = stationColors(cfg, list.map(t => BL.splitBlink(t.text).map(sg => sg.text).join("")).join(""));
+        let stPos = 0;
         const parts = list.map(t => { // 文の一部を {点滅}…{/点滅} で囲むと、その部分だけ点滅する(範囲を blink に記録)
             const rgb = BL.hexToRgb(t.color || cfg.scroll.color, [255, 165, 0]);
-            const segs = BL.splitBlink(t.text), bms = segs.map(sg => BL.textBitmap(sg.text, null, fonts, rgb));
+            const segs = BL.splitBlink(t.text), bms = segs.map(sg => stationBitmap(sg.text, fonts, rgb, stColors.slice(stPos, stPos += sg.text.length)));
             const p = BL.createBitmap(Math.max(1, bms.reduce((a, b) => a + b.w, 0)), T), ranges = [];
             let px = 0;
             segs.forEach((sg, k) => { BL.blit(p, bms[k], px, 0); if (sg.blink) ranges.push([px, px + bms[k].w]); px += bms[k].w; });
@@ -1150,18 +1236,21 @@
         const stops = t.stops || [];
         const fill = fmt => BL.fillTemplate(t, fmt);
         const base = cfg.scroll.nextStops.color || "";
-        let best = null, bestScore = 0;
-        for (const r of cfg.messages.nextStopsRules || []) {
-            if (!r || !r.text) continue;
-            if (r.type && BL.stripBlinkMark(r.type) !== BL.stripBlinkMark(t.type)) continue;
-            if (r.dest && BL.stripBlinkMark(r.dest) !== BL.stripBlinkMark(t.dest)) continue;
-            const score = (r.type ? 1 : 0) + (r.dest ? 2 : 0) + 0.01; // 種別+行先(3) > 行先(2) > 種別(1) > どれでも
-            if (score > bestScore) { best = r; bestScore = score; }
+        const part = g => ({ text: fill(g.text), color: g.color || base });
+        // 基本の文面(文ごとの一覧があればそれ、無ければ既定の文面)。停車駅の無い列車では{next}{stops}を含む文を飛ばす
+        let parts = (cfg.messages.nextStops || []).filter(g => g && g.text && (stops.length || !/\{(next|stops)\}/.test(g.text))).map(part).filter(p => p.text);
+        if (!parts.length) {
+            const fmt = stops.length ? cfg.messages.nextStopsFormat : cfg.messages.nextStopsFormatNoStops;
+            if (fmt) parts = [{ text: fill(fmt), color: base }];
         }
-        if (best) return { text: fill(best.text), color: best.color || base };
-        if (stops.length) return { text: fill(cfg.messages.nextStopsFormat), color: base };
-        const alt = cfg.messages.nextStopsFormatNoStops;
-        return alt ? { text: fill(alt), color: base } : null;
+        const same = (a, b) => !a || BL.stripBlinkMark(a) === BL.stripBlinkMark(b);
+        const hit = (cfg.messages.nextStopsRules || []).filter(r => r && r.text && same(r.type, t.type) && same(r.dest, t.dest));
+        if (cfg.messages.nextStopsAppend !== false) parts = parts.concat(hit.map(part).filter(p => p.text)); // 当てはまる規則を上から順に続ける
+        else if (hit.length) {
+            const score = r => (r.type ? 1 : 0) + (r.dest ? 2 : 0);
+            parts = [part(hit.reduce((a, b) => score(b) > score(a) ? b : a))];
+        }
+        return parts.length ? { text: parts.map(p => p.text).join(""), color: base, parts } : null;
     };
     BL.nextStopsText = function (cfg, t) { const m = BL.nextStopsMessage(cfg, t); return m ? BL.stripBlink(m.text) : null; };
 
@@ -1179,8 +1268,12 @@
         const num = (v, d) => (v === "" || v == null || isNaN(+v)) ? d : Math.max(0, +v);
         const startSec = Math.max(1, num(best && best.startSec, num(pt.startSec, 120)));
         const intervalSec = num(best && best.intervalSec, num(pt.intervalSec, 30));
-        const src = best ? [{ text: best.text, color: best.color || "" }]
-            : (cfg.messages.preTrain || []).map(g => typeof g === "string" ? { text: g, color: "" } : g).filter(g => g && g.text);
+        const common = (cfg.messages.preTrain || []).map(g => typeof g === "string" ? { text: g, color: "" } : g).filter(g => g && g.text);
+        const same = (a, b) => !a || BL.stripBlinkMark(a) === BL.stripBlinkMark(b);
+        // 基本の文面の後に、当てはまる規則の文を上から順に続ける(秒数・間隔は一番細かい規則のもの)
+        const src = cfg.messages.preTrainAppend !== false
+            ? common.concat((cfg.messages.preTrainRules || []).filter(r => r && r.text && same(r.type, t.type) && same(r.dest, t.dest)))
+            : best ? [{ text: best.text, color: best.color || "" }] : common;
         const parts = src.map(g => ({ text: BL.fillTemplate(t, g.text), color: g.color || base })).filter(p => p.text);
         return parts.length ? { parts, startSec, intervalSec } : null;
     };
@@ -1204,7 +1297,7 @@
             if (nowSec >= w.start && nowSec < w.end) {
                 const msg = BL.nextStopsMessage(cfg, t0);
                 if (msg) {
-                    const bm = scrollBitmap(cfg, assets, [msg], sc.nextStops.font || "e233");
+                    const bm = scrollBitmap(cfg, assets, msg.parts || [msg], sc.nextStops.font || "e233");
                     if (sc.nextStops.loop || nowSec - w.start < (bm.w + W) / speed) return { kind: "nextStops", bm, startSec: w.start, loop: !!sc.nextStops.loop, lane: BL.laneRow(cfg, "nextStops"), key: "n|" + (sc.nextStops.font || "e233") + "|" + msg.color + "|" + msg.text };
                 }
             }

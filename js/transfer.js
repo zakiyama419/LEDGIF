@@ -29,7 +29,7 @@ function shrinkBleChunkSize() {
 }
 
 const ESP32_MAX_SCENES = 6;
-const ESP32_MAX_WIDTH = 256;
+const ESP32_MAX_WIDTH = 320;
 const ESP32_MIN_WIDTH = 64;
 const ESP32_MAX_SCROLL_WIDTH = 16384; // 1024文字。ESP32側の MAX_SCROLL_WIDTH と同じ値にそろえる
 const ESP32_HEADER_SIZE = 22;
@@ -391,7 +391,7 @@ function ensureLEDAgingForTransfer() {
     const height = 32;
     if (typeof createLEDAging === "function") {
         if (!ledAging || !ledAging.data || ledAging.width < hw || ledAging.height < height) {
-            ledAging = createLEDAging(Math.max(hw, 256), height);
+            ledAging = createLEDAging(Math.max(hw, 320), height);
         }
     }
 }

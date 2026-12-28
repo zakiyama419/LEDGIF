@@ -132,6 +132,7 @@ const BoardApp = (function () {
     //  接近表示で英語切り替えがONのときは、列も接近メッセージも通常表示と同じ時計(日本語 jaSec 秒 → 英語 enSec 秒)で動く。
     //  メッセージの点滅(onMs/offMs)は別に繰り返す(apBlink)ので、日英の切り替わりと点滅の周期は無関係になる
     function phaseAt(st, ms) {
+        if (st.mode === "pass") return { lang: st.passLang, show: "type", msgLang: st.passLang, apBlink: false };
         if (st.mode === "approach") {
             if (BL.approachBilingual(S.cfg, st)) {
                 const p = BL.schedulePick(BL.displaySchedule(S.cfg, assets(), st, { forceEn: true }), ms);
@@ -151,6 +152,7 @@ const BoardApp = (function () {
         const ids = st.trains.slice(0, rows).map(t => `${t.sec}${t.type}${t.dest}${t.platform}${t.cars}`).join(",");
         const pos = st.mode === "position" ? (st.posSprites || []).map(x => x.id).join("+") : "";
         const ap = st.mode === "approach" ? (st.approachIdx || []).join("+") : "";
+        if (st.mode === "pass") return `pass#${st.passSec}#${st.passClear ? 0 : 1}`;
         return `${st.mode}${ap}#${ids}#${pos}#${sp ? sp.key : ""}`;
     }
 
@@ -183,7 +185,11 @@ const BoardApp = (function () {
             return null;
         };
         const apBlinkMode = st.mode === "approach" && (BL.approachBilingual(cfg, st) || cfg.approach.offShows !== "train");
-        if (apBlinkMode) {
+        if (st.mode === "pass") {
+            const ps = cfg.pass, en = cfg.approach.english && ps.textEn;
+            plan.scenes = st.passClear ? [mk("ja", false)] : en ? [mk("ja", true), mk("ja", false), mk("en", true), mk("en", false)] : [mk("ja", true), mk("ja", false)];
+            plan.intervals = st.passClear ? [0xffff] : en ? [ps.onMs, ps.offMs, ps.onMs, ps.offMs] : [ps.onMs, ps.offMs];
+        } else if (apBlinkMode) {
             // 接近表示: 場面は通常表示と同じ切り替え(英語切り替えONなら 日本語○秒→英語○秒、路線名などの切り替えも含む。OFFなら日本語のまま)。
             // 接近メッセージ・接近中の段は「点灯の姿」で入れ、その範囲を点滅(onMs/offMs)させる。点滅と日英の切り替えは別の周期
             const bil = BL.approachBilingual(cfg, st);
@@ -397,6 +403,8 @@ const BoardApp = (function () {
     }
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind); else bind();
+
+    $("boardListBtn").onclick = () => { if (S.cfg && S.fonts.kanji) BoardLib.showList(S.cfg, assets()); };
 
     return { buildTransferPlan, requestTransfer, back, getConfig: () => S.cfg, showBoardList, showVehicleList };
 })();

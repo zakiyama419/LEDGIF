@@ -96,7 +96,7 @@
 				<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center;">
 					<label>
 						LEDの物理幅
-						<input type="number" id="hardwareWidth" value="192" min="64" max="256" style="width: 100%; padding: 6px; box-sizing: border-box;" onchange="if(typeof triggerAutoTransfer === 'function') triggerAutoTransfer()">
+						<input type="number" id="hardwareWidth" value="192" min="64" max="320" style="width: 100%; padding: 6px; box-sizing: border-box;" onchange="if(typeof triggerAutoTransfer === 'function') triggerAutoTransfer()">
 					</label>
 					
 					<!-- 「位置」切り替え用トグルスイッチ（OFF: 中央 / ON: 右） -->
@@ -360,6 +360,7 @@
 				<h2>発車標モード</h2>
 				<p id="boardLoadStatus" class="boardNote"></p>
 				<p id="boardStatusText" class="boardNote"></p>
+				<button type="button" id="boardListBtn">素材の一覧を見る</button>
 
 				<h3>転送</h3>
 				<label><input type="checkbox" id="boardAutoTransfer" checked> 表示が変わったら自動転送する</label>

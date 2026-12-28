@@ -46,6 +46,18 @@
  "behavior": {
   "advanceDelaySec": 6
  },
+ "pass": {
+  "enabled": true,
+  "startSec": 20,
+  "clearMs": 1000,
+  "blinkCount": 12,
+  "onMs": 900,
+  "offMs": 600,
+  "row": "last",
+  "text": "電車が通過します",
+  "textEn": "A train is passing",
+  "times": []
+ },
  "approach": {
   "enabled": true,
   "basis": "arrival",
@@ -135,15 +147,15 @@
   "guide": {
    "enabled": true,
    "intervalSec": 120,
-   "font": "gothic",
+   "font": "afs",
    "lane": ""
   },
   "nextStops": {
    "enabled": true,
    "delaySec": 5,
    "dwellSec": 30,
-   "loop": true,
-   "font": "gothic",
+   "loop": false,
+   "font": "afs",
    "color": "",
    "lane": ""
   },
@@ -151,9 +163,14 @@
    "enabled": true,
    "startSec": 720,
    "intervalSec": 210,
-   "font": "gothic",
+   "font": "afs",
    "color": "",
    "lane": ""
+  },
+  "station": {
+   "enabled": false,
+   "color": "#00ff00",
+   "extra": ""
   }
  },
  "messages": {
@@ -181,10 +198,11 @@
     "color": "#00fb97"
    }
   ],
-  "ended": "本日の運転は終わりました",
-  "endedEn": "No more trains today.",
-  "nextStopsFormat": "{type}　{dest}行き。次の停車駅は{next}です。停車駅は、{stops}です。",
+  "ended": "",
+  "endedEn": "",
+  "nextStopsFormat": "",
   "nextStopsFormatNoStops": "{type}　{dest}行きです。",
+  "nextStops": [],
   "nextStopsRules": [
    {
     "type": "普通",
@@ -199,7 +217,9 @@
     "color": "#00fb97"
    }
   ],
-  "preTrainRules": []
+  "preTrainRules": [],
+  "nextStopsAppend": true,
+  "preTrainAppend": true
  },
  "timetable": [
   {

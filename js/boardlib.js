@@ -572,7 +572,9 @@
             const run = el - ps.clearMs;
             st.mode = "pass"; st.passSec = sec; st.passClear = run < 0;
             st.approachOn = run >= 0 && run % cycle < ps.onMs;
-            st.passLang = cfg.approach.english && ps.textEn && run >= 0 && Math.floor(run / cycle) % 2 ? "en" : "ja";
+            // 言語は「日本語／英語の切り替え」の周期(日 jaSec 秒 → 英 enSec 秒)。点滅の開始を日本語の先頭にする
+            const ja = Math.max(0.2, +cfg.lang.jaSec || 3) * 1000, en = Math.max(0.2, +cfg.lang.enSec || 3) * 1000;
+            st.passLang = cfg.lang.enabled && ps.textEn && run >= 0 && run % (ja + en) >= ja ? "en" : "ja";
             return st;
         }
         if (idx < 0) { st.mode = "ended"; return st; }

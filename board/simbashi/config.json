@@ -222,7 +222,7 @@
   "preTrain": {
    "enabled": true,
    "startSec": 420,
-   "intervalSec": 90,
+   "intervalSec": 120,
    "font": "afs",
    "color": "",
    "lane": 1

@@ -213,7 +213,7 @@
   "nextStops": {
    "enabled": true,
    "delaySec": 2,
-   "dwellSec": 25,
+   "dwellSec": 40,
    "loop": false,
    "font": "afs",
    "color": "",

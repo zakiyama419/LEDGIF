@@ -58,7 +58,7 @@
    "id": "simbashi",
    "name": "新橋",
    "description": "東海道線　北行（休日）",
-   "dir": "shimbashi",
+   "dir": "simbashi",
    "icon": "icon1.png",
    "config": "config.json",
    "led": "led.json"

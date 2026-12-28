@@ -3,7 +3,7 @@
  "version": 2,
  "name": "新橋2番線",
  "layout": {
-  "cols": 16,
+  "cols": 18,
   "rows": 3,
   "timeStyle": "4",
   "leadingZero": false,
